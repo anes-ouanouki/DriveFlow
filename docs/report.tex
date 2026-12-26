@@ -1,0 +1,179 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=20mm,headheight=16pt]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{helvet,courier,graphicx,xcolor,fancyhdr,booktabs,tabularx}
+\renewcommand{\familydefault}{\sfdefault}
+\definecolor{purple}{HTML}{5B32CB}
+\definecolor{ink}{HTML}{211C3D}
+\pagestyle{fancy}\fancyhf{}
+\fancyhead[L]{\textcolor{purple}{\textbf{DriveFlow}}}
+\fancyhead[R]{ENSCS \quad Introduction to Databases}
+\fancyfoot[L]{Group X \quad / \quad Topic Y \quad / \quad 2026--2027}
+\fancyfoot[R]{\thepage}
+\setlength{\parindent}{0pt}\setlength{\parskip}{7pt}
+\newcommand{\heading}[1]{{\color{ink}\LARGE\bfseries #1}\par\smallskip}
+\newcommand{\sub}[1]{{\color{purple}\large\bfseries #1}\par}
+\newcommand{\pic}[2]{\includegraphics[width=\linewidth,height=#2,keepaspectratio]{#1}}
+\begin{document}
+\heading{Car rental operations in Algiers}
+\sub{Problem and scope}
+A single agency needs to answer three questions at the counter. Can this exact vehicle be promised for these dates? Can it leave the agency now? How much does the customer owe when it returns? A spreadsheet can show a planned schedule, but two employees can read the same empty interval before either records a booking. A delayed return can also leave the schedule looking free while a customer still holds the keys.
+
+DriveFlow uses PostgreSQL for the schedule, handover rules and billing. A JavaFX desktop client supplies staff forms, a calendar and live reports. Operators work in English or French. The agency uses DZD, kilometres and the Africa/Algiers time zone. The team chose a custom car rental topic. The assignment lists university systems and has two group-size statements. This report follows the four-person brief and the submission section's range of two to four.
+
+\sub{Operating cycle}
+A customer may have several licences. A reservation selects one car, records an interval and copies the agreed price and distance terms. At pickup the operator checks the licence, blacklist, insurance and physical availability. At return the operator records the odometer and any damage. One successful payment settles the complete balance.
+
+Maintenance competes for the same calendar. The mechanic needs the assigned task and vehicle details. The agent needs customer and contract data. Managers need revenue and maintenance costs. The administrator also manages accounts.
+
+\sub{Evaluation criteria}
+The central test is whether the database rejects conflicting intervals even when clients act concurrently. The implementation combines a database exclusion constraint with a separate active-use limit. The verification section distinguishes direct engine evidence from tests requiring a network listener.
+
+\pic{screens/login.png}{70mm}
+\smallskip
+
+\textit{JavaFX sign-in scene captured with the software renderer. Password entry is masked.}
+\newpage
+\heading{Entity relationships}
+\pic{erd.pdf}{178mm}
+
+Each arrow points from a referenced relation to its dependent. The two multiplicities beside a foreign key describe the parent count per child and child count per parent. For example, each contract has exactly one reservation, and a reservation has zero or one contract.
+
+A vehicle has many planned allocations. Each allocation has exactly one matching subtype, either a reservation or a maintenance record. The two optional one-to-one links form an exclusive choice enforced at commit. A replacement reservation points to the previous booking so staff can follow reassignment history.
+
+A contract may have multiple damage reports and attempted payments. A partial unique index limits successful payments to one. The editable Graphviz diagram is in \texttt{erd.dot}.
+\newpage
+\heading{Relational schema and dependencies}
+\sub{Keys and normalization}
+All fifteen relations use generated bigint identifiers. Each column stores a single value, and repeated events such as damage observations have independent rows. Every primary key has one column, so there are no partial dependencies on the primary key. The candidate key (brand, model name) identifies a model and its category. A brand name alone cannot determine that category.
+
+In the fleet, plate and VIN each identify the vehicle. Its model identifier determines the brand and category through the models relation. Storing these names with each vehicle would introduce a transitive dependency and require a fleet-wide update when a brand is renamed.
+
+The allocation identifier determines vehicle, interval, purpose and scheduling state. The reservation identifier determines customer, staff, creation time and agreed terms. Its allocation identifier is also unique. The contract identifier determines the actual readings, handover staff and licence. Customer identity and vehicle registration are joined through the reservation and allocation.
+
+\sub{Historical facts}
+The current daily rate depends on the vehicle. The agreed daily rate depends on the reservation. Two bookings for one vehicle can carry different prices. Copying terms at booking records the agreement. A replacement carries the earlier terms. A payment amount records the settlement event, while the balance view calculates the charge from the contract and damage rows.
+
+The allocation state describes schedule occupancy. The contract state describes the handover cycle. These facts are updated together in the transaction API. The independent contract state also supports local consistency checks on return fields. The database exposes derived display labels such as overdue and unpaid through views.
+
+\sub{Referential actions}
+Foreign keys use ON UPDATE RESTRICT and ON DELETE RESTRICT. The customer-to-licence relationship uses ON DELETE CASCADE for dependent licences. A historical contract referencing a licence prevents that cascade. The user may archive referenced customers and vehicles. A pending booking can be deleted until it becomes part of a replacement chain or a contract.
+
+\sub{Access paths}
+The GiST index supports overlap detection. A partial index finds active allocations and enforces physical exclusivity. Customer and vehicle history indexes serve detail views. The policy index supports coverage checks, while payment date and damage contract indexes support reporting. Unique keys also provide indexes for natural identifiers and one-to-one links.
+\newpage
+\heading{Data dictionary}
+\small
+Every table contains \texttt{id bigint} as its generated primary key. The notation below uses B for bigint, I for integer, T for text, D for date, Z for timestamp with time zone, F for boolean and M for numeric(12,2). A question mark marks a nullable field. All other fields are required. U marks uniqueness. Foreign keys appear with the referenced entity in parentheses.
+
+\renewcommand{\arraystretch}{1.25}
+\begin{tabularx}{\linewidth}{@{}p{40mm}X@{}}
+\toprule
+\textbf{Relation} & \textbf{Fields, keys and rules}\\\midrule
+customers & name, phone T, email T?, birth D, reason T?, blocked\_at Z?, archived F. Reason and time occur together.\\
+driving\_licenses & customer\_id B (customers), number T U, issued, expiry D. Issue precedes expiry.\\
+employees & name T, contact T U, active F.\\
+users & employee\_id B U (employees), username T U, password\_hash T, role T, enabled F. Four allowed roles.\\
+brands & name T U.\\
+categories & name T U, description T.\\
+models & brand\_id B (brands), category\_id B (categories), name T. Unique brand and name pair.\\
+vehicles & model\_id B (models), plate and vin T U, year I, colour, transmission, fuel, operational T, km and allowance I, rate and extra M, photo T?. VIN has 17 characters.\\
+vehicle\_allocations & vehicle\_id B (vehicles), starts, ends Z, state and purpose T. Positive duration.\\
+reservations & allocation\_id B U (allocations), customer\_id B (customers), employee\_id B (employees), created Z, rate and extra M, allowance I, replaces B? U (reservations).\\
+rental\_contracts & reservation\_id B U (reservations), license\_id B (licences), pickup Z, start\_km I, picked\_by B (employees), returned Z?, end\_km I?, returned\_by B? (employees), state T. Return fields are present together.\\
+payments & contract\_id B (contracts), amount numeric(16,2), paid Z, method and status T. At most one success per contract.\\
+insurance\_policies & vehicle\_id B (vehicles), provider T, number T U, issued and expiry D. Inclusive coverage.\\
+maintenance & allocation\_id B U (allocations), mechanic\_id B (employees), service T, notes T?, cost M, completed Z?.\\
+damage\_reports & contract\_id B (contracts), employee\_id B (employees), recorded Z, description T, estimate and charge M.\\
+\bottomrule
+\end{tabularx}
+
+Rates are positive. Distance, cost, charge and mileage values are nonnegative. The return reading cannot be lower than the pickup reading. The schema specifies the permitted status, method, vehicle and fuel values.
+\newpage
+\heading{Preventing double booking}
+\sub{A shared timetable}
+An interval includes its start and excludes its end. For a new interval $[s,e)$ the existing interval $[a,b)$ conflicts when $a<e$ and $b>s$. The equality case $b=s$ permits back-to-back bookings. A check requires $e>s$. Cancelled allocations release their intervals. Closed allocations retain the planned history.
+
+\begin{verbatim}
+EXCLUDE USING gist (
+    vehicle_id WITH =,
+    tstzrange(starts,ends,'[)') WITH &&
+) WHERE (state <> 'Cancelled')
+\end{verbatim}
+
+The btree\_gist extension supplies equality for the bigint vehicle key. PostgreSQL can wait for a concurrent transaction and recheck the competing index entry. A conflict raises SQLSTATE 23P01. A preliminary availability query alone would leave a race between reading and writing. The query dashboard attempts a conflicting reservation and rolls back to a savepoint.
+
+\sub{Atomic operations}
+The reservation function locks the vehicle and checks the customer. When rescheduling, it cancels the old slot and inserts a linked replacement within the same transaction. If the new interval conflicts, rollback restores the original. A deferred constraint trigger checks both subtype tables at commit. Deferral allows the allocation to exist briefly before its dependent insert.
+
+Pickup checks the licence owner, validity, planned coverage and operational state. The vehicle row lock serializes handover and maintenance transitions. The unique partial index on active allocations blocks a second physical use even after the first planned end. The booking view flags the affected future reservations for reassignment.
+
+At return, the contract records the actual time and reading. A late return can fall in the following planned slot. The schedule remains intact, while the transaction closes the rental and advances the vehicle's odometer.
+
+\sub{Billing example}
+Booked days equal the ceiling of planned seconds divided by 86,400. Each started late day adds another daily rate. Included kilometres use booked days only. The SQL balance view adds the customer damage charges after summing them per contract.
+
+\begin{tabularx}{\linewidth}{Xr}
+\toprule
+Two days at 5,000 DZD & 10,000\\
+One hour late & 5,000\\
+460 km driven minus 400 included, at 20 DZD/km & 1,200\\
+Two charges of 300 and 500 DZD & 800\\
+\midrule
+\textbf{Total DZD} & \textbf{17,000}\\\bottomrule
+\end{tabularx}
+\newpage
+\heading{Security and client architecture}
+\sub{Identity and privileges}
+Setup provisions an individual PostgreSQL login for each staff account. PostgreSQL authenticates the connection. The application checks the bcrypt hash with pgcrypto and confirms the enabled employee and role membership. The login name has a df\_ prefix. Setup requires a database owner with permission to install extensions and create roles. Routine staff sessions have no ownership or superuser privileges.
+
+\begin{tabularx}{\linewidth}{@{}p{28mm}X@{}}
+\toprule
+Admin & Manager operations, account creation, password resets and access toggles.\\
+Manager & Fleet, blacklist, insurance, service scheduling, rentals, finance and reports.\\
+Agent & Customer contact records, licence registration, rentals, damage and settlement.\\
+Mechanic & Workshop vehicle projection and assigned jobs. Service updates check the employee identity.\\
+\bottomrule
+\end{tabularx}
+
+The security script revokes public execution and grants explicit capabilities to four group roles. Staff cannot directly write allocation or settlement rows. Transaction functions run with owner privileges using a fixed search path and check the session identity. A separate NOLOGIN role owns the account provisioning routines and holds the necessary role administration privileges. Disabling an account prevents new database logins. The client rechecks staff status before each transaction.
+
+\sub{Java responsibilities}
+Main starts the desktop client or prompts for initial credentials. Drive manages sessions, navigation and asynchronous work. Style centralizes layout, vector icons and translations. Overview draws the revenue curve and fleet ring. Forms collects staff input. Operations maps submitted values to prepared SQL. Store opens a connection, executes work and commits or rolls back. Reports loads the labeled queries.
+
+Values pass through JDBC parameters. The client selects fixed query templates and sorts table rows locally. BigDecimal carries money to PostgreSQL. A virtual thread runs each request. JavaFX task callbacks update controls on the application thread. A request number prevents stale reads from replacing a newer screen.
+
+\sub{Operational considerations}
+The project assumes a trusted staff workstation. The process holds its session password in memory until logout and uses it to open fresh connections. The deployment must restrict database access and configure encrypted connections for remote hosts. Administrative provisioning uses a privileged database function. SQL parameter logging should remain disabled for credential operations.
+\newpage
+\heading{Desktop workflow}
+\pic{screens/overview.png}{95mm}
+
+\textit{Business Overview at 1366 by 768. The figures come from the isolated PostgreSQL seed.}
+
+The four tiles link to fleet filters. The chart uses successful payment dates over the current month and eleven prior months. The ring shows the fleet distribution. The three most rented cars count contracts across all recorded dates. Alerts open overdue, service and insurance records. A pending slot covering the present instant adds a reserved segment. Restricted users see operational tasks in place of the revenue chart.
+
+\pic{screens/calendar.png}{90mm}
+
+\textit{Agent calendar. A day lists two bookings and a button for the remaining entries.}
+
+The calendar and table share the reservation dataset. Staff can move between months and open a booking to change dates, record pickup, report damage, return the car or settle an unpaid balance. The fleet grid and table share a filter. Language, theme and sidebar preferences persist locally.
+\newpage
+\heading{Verification and remaining work}
+\sub{Observed results}
+The verification script built a fresh PostgreSQL 18.4 cluster in a temporary directory. Single-user execution loaded the three installation scripts and ran the assertions under staff identities. The seeded dataset contained 120 vehicles, 320 customers, 1,315 reservations and 1,168 payments. All twelve queries ran under the manager role.
+
+Rental checks covered adjacent slots, a conflicting service, failed rescheduling, blacklisting before booking and pickup, licence mismatch, missing coverage, a second handover, invalid mileage and time, late return, damage aggregation, rate changes, cancellation and duplicate settlement. The example produced 17,000 DZD. Agent and mechanic permission checks passed. A separate login check accepted the correct bcrypt secret and rejected an incorrect one.
+
+Maven compiled the Java sources and tests. Four unit tests passed through the direct runner. Offline Maven lacked Surefire dependencies. The sandbox denied listening sockets and a graphical display. The two-connection test and interactive desktop walkthrough remain pending. The executable JAR and Linux application image reached JavaFX startup. Windows packaging requires a Windows host.
+
+\pic{screens/workshop.png}{80mm}
+
+\textit{French dark-theme mechanic scene with assigned work.}
+
+The screenshots are JavaFX scene snapshots rendered with software graphics and real rows exported from PostgreSQL. They establish layout and visible content. The native window, live JDBC connection, keyboard navigation and dialog interaction require a desktop session for final acceptance.
+
+\sub{Reporting definitions}
+Utilization divides actual occupied seconds clipped to the last 30 days by 30 days of capacity per non-archived vehicle. Revenue by category uses successful payments in the same twelve calendar months as the trend. The insurance warning includes expiry dates from today through day 30.
+\end{document}
+

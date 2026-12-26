@@ -1,0 +1,21 @@
+<project xmlns="http://maven.apache.org/POM/4.0.0">
+  <modelVersion>4.0.0</modelVersion>
+  <groupId>dz.enscs</groupId><artifactId>driveflow</artifactId><version>1.0</version>
+  <properties><fx.platform>linux</fx.platform><maven.compiler.release>21</maven.compiler.release><project.build.sourceEncoding>UTF-8</project.build.sourceEncoding></properties>
+  <dependencies>
+    <dependency><groupId>org.openjfx</groupId><artifactId>javafx-controls</artifactId><version>21.0.13.1</version></dependency>
+    <dependency><groupId>org.postgresql</groupId><artifactId>postgresql</artifactId><version>42.7.15</version></dependency>
+    <dependency><groupId>org.junit.jupiter</groupId><artifactId>junit-jupiter</artifactId><version>5.14.5</version><scope>test</scope></dependency>
+  </dependencies>
+  <build><plugins>
+    <plugin><artifactId>maven-compiler-plugin</artifactId><version>3.15.0</version></plugin>
+    <plugin><artifactId>maven-resources-plugin</artifactId><version>3.4.0</version></plugin>
+    <plugin><artifactId>maven-surefire-plugin</artifactId><version>3.5.5</version></plugin>
+    <plugin><artifactId>maven-jar-plugin</artifactId><version>3.4.2</version><configuration><archive><manifest><mainClass>flow.Main</mainClass></manifest><manifestEntries><Class-Path>lib/javafx-base-${fx.platform}.jar lib/javafx-graphics-${fx.platform}.jar lib/javafx-controls-${fx.platform}.jar lib/postgresql.jar</Class-Path></manifestEntries></archive></configuration></plugin>
+    <plugin><artifactId>maven-dependency-plugin</artifactId><version>3.9.0</version><executions><execution><phase>package</phase><goals><goal>copy-dependencies</goal></goals><configuration><includeScope>runtime</includeScope><stripVersion>true</stripVersion><outputDirectory>${project.build.directory}/lib</outputDirectory></configuration></execution></executions></plugin>
+  </plugins></build>
+  <profiles>
+    <profile><id>win</id><activation><os><family>Windows</family></os></activation><properties><fx.platform>win</fx.platform></properties></profile>
+  </profiles>
+</project>
+

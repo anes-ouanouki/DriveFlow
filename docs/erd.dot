@@ -1,0 +1,42 @@
+digraph DriveFlow {
+ graph [rankdir=TB, bgcolor="white", pad=.2, nodesep=.55, ranksep=1.05, splines=spline];
+ node [shape=box,style="rounded,filled",fillcolor="#F1ECFF",color="#6334CA",fontname="Lato Bold",fontsize=16,margin=".18,.15"];
+ edge [fontname="Lato",fontsize=13,labelfontsize=12,color="#595076",fontcolor="#383257",arrowsize=.6,labeldistance=1.8];
+ "customers" [label="customers\nPK id"];
+ "driving_licenses" [label="driving_licenses\nPK id"];
+ "employees" [label="employees\nPK id"];
+ "users" [label="users\nPK id"];
+ "brands" [label="brands\nPK id"];
+ "categories" [label="categories\nPK id"];
+ "models" [label="models\nPK id"];
+ "vehicles" [label="vehicles\nPK id"];
+ "vehicle_allocations" [label="vehicle_allocations\nPK id"];
+ "reservations" [label="reservations\nPK id"];
+ "rental_contracts" [label="rental_contracts\nPK id"];
+ "payments" [label="payments\nPK id"];
+ "insurance_policies" [label="insurance_policies\nPK id"];
+ "maintenance" [label="maintenance\nPK id"];
+ "damage_reports" [label="damage_reports\nPK id"];
+  "customers" -> "driving_licenses" [label="customer_id\n1 → 0..*"];
+ "employees" -> "users" [label="employee_id\n1 → 0..1"];
+ "brands" -> "models" [label="brand_id\n1 → 0..*"];
+ "categories" -> "models" [label="category_id\n1 → 0..*"];
+ "models" -> "vehicles" [label="model_id\n1 → 0..*"];
+ "vehicles" -> "vehicle_allocations" [label="vehicle_id\n1 → 0..*"];
+ "vehicle_allocations" -> "reservations" [label="allocation_id\n1 → 0..1"];
+ "customers" -> "reservations" [label="customer_id\n1 → 0..*"];
+ "employees" -> "reservations" [label="employee_id\n1 → 0..*"];
+ "reservations" -> "reservations" [label="replaces\n0..1 → 0..1"];
+ "reservations" -> "rental_contracts" [label="reservation_id\n1 → 0..1"];
+ "driving_licenses" -> "rental_contracts" [label="license_id\n1 → 0..*"];
+ "employees" -> "rental_contracts" [label="picked_by\n1 → 0..*"];
+ "employees" -> "rental_contracts" [label="returned_by\n0..1 → 0..*"];
+ "rental_contracts" -> "payments" [label="contract_id\n1 → 0..*"];
+ "vehicles" -> "insurance_policies" [label="vehicle_id\n1 → 0..*"];
+ "vehicle_allocations" -> "maintenance" [label="allocation_id\n1 → 0..1"];
+ "employees" -> "maintenance" [label="mechanic_id\n1 → 0..*"];
+ "rental_contracts" -> "damage_reports" [label="contract_id\n1 → 0..*"];
+ "employees" -> "damage_reports" [label="employee_id\n1 → 0..*"];
+}
+
+

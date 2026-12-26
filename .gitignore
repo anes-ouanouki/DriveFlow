@@ -1,0 +1,8 @@
+target/
+*.log
+*.properties.local
+.env
+*.zip
+*.class
+build/
+credentials*

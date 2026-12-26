@@ -1,0 +1,1 @@
+Completed implementation and evidence stages. The remaining acceptance work requires a desktop and a listening PostgreSQL instance. Verify full staff workflows and simultaneous booking, run Maven Surefire with online dependencies, and test the Windows package. Use the documented setup on a new database.

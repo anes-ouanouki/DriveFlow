@@ -1,0 +1,3 @@
+The bundled Lato faces come from Debian fonts-lato. The distribution copyright and SIL Open Font License are included in src/main/resources/Lato-LICENSE.txt. The D and navigation paths were drawn for the project using the supplied concepts.
+
+The three demo vehicle images are local viewports of the user-supplied references/concept_B.png, embedded as vehicles.png. JavaFX shows just the three vehicle illustrations, with live text and layout. The supplied reference has no independent license statement. Use these samples for the coursework project and confirm redistribution rights before public release. Other models use a vector fallback. A staff member can import a local JPEG or PNG into ~/.driveflow/photos. The database stores its generated filename.
